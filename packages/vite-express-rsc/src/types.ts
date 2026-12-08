@@ -24,6 +24,9 @@ declare module "express/rsc/context" {
 
   /** Read the current request values; fails outside a routed request. */
   export function getRequestContext(): import("@opentyped/vite-express-rsc").RequestContext;
+
+  /** The request's `res.locals` in server components: `const { db } = useLocals()`. */
+  export function useLocals(): Express.Locals;
 }
 
 /** The compiled Express handler of the default route directory. */

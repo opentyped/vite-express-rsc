@@ -36,3 +36,11 @@ export function withRequestContext<T>(
 ): T {
   return storage.run(context, callback);
 }
+
+/**
+ * The request's `res.locals` (augment `Express.Locals` to type it), for server
+ * components: `const { db } = useLocals()`. Fails outside a routed request.
+ */
+export function useLocals(): Express.Locals {
+  return getRequestContext().locals;
+}

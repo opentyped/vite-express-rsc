@@ -89,6 +89,8 @@ export default function Layout() {
 }
 ```
 
+Folders starting with `_` (for example `_components`) are private: nothing inside them becomes a route.
+
 ## Request context
 
 Components and handlers read per-request values without receiving `res`:
@@ -99,7 +101,7 @@ import { getRequestContext } from "express/rsc/context";
 const { locals, signal, url, headers, nonce } = getRequestContext();
 ```
 
-`locals` is your `res.locals`; type it by augmenting `Express.Locals`. `signal` aborts on client disconnect. Set `res.locals.nonce` to apply a CSP nonce to rendered scripts.
+`locals` is your `res.locals`; type it by augmenting `Express.Locals`. Server components can take it directly with `const { db } = useLocals()` from `express/rsc/context` (client components cannot import that module). `signal` aborts on client disconnect. Set `res.locals.nonce` to apply a CSP nonce to rendered scripts.
 
 Add `"use client"` to interactive components. Server components can import database/services directly; the route directory is the browser boundary, so a client import of any other project file (or of a `route.ts`/`middleware.ts`) fails the build. Loader results are sent to the browser: return only public data.
 

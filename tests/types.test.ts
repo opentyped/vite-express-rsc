@@ -17,10 +17,11 @@ test("published types declare express/rsc modules without generated files", () =
       consumer,
       `import app from "express/rsc/bundle";
        import admin from "express/rsc/bundle/admin";
-       import { getRequestContext } from "express/rsc/context";
+       import { getRequestContext, useLocals } from "express/rsc/context";
        import type { PageProps, PageLoader } from "express/rsc";
        const handlers: import("express").RequestHandler[] = [app, admin];
        const signal: AbortSignal = getRequestContext().signal;
+       const locals: Express.Locals = useLocals();
        const loader: PageLoader<{ id: string }> = () => ({ id: "1" });
        const props: PageProps<typeof loader> = { loaderData: { id: "1" }, params: {} };
        const invalid: number = app;`,

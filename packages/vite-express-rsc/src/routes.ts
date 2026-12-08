@@ -71,15 +71,17 @@ export interface Endpoint {
   methods: string[];
 }
 
-/** List files in a stable order so generated routes are repeatable. */
+/** List files in a stable order so generated routes are repeatable. Private `_folders` are skipped. */
 function discover(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true })
     .sort((a, b) => a.name.localeCompare(b.name, "en"))
     .flatMap((entry) =>
       entry.isDirectory()
-        ? discover(join(directory, entry.name)).map(
-            (file) => `${entry.name}/${file}`,
-          )
+        ? entry.name.startsWith("_")
+          ? []
+          : discover(join(directory, entry.name)).map(
+              (file) => `${entry.name}/${file}`,
+            )
         : [entry.name],
     );
 }

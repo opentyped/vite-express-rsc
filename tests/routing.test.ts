@@ -33,6 +33,9 @@ const files: Record<string, string> = {
   "layout.tsx": layout,
   "page.tsx": page,
   "components/Button.tsx": "export default function Button() { return null; }",
+  // Private folders are never routes, even with convention file names.
+  "users/_parts/page.tsx": "export default function Page() { return null; }",
+  "_private/route.ts": "export function GET() {}",
 
   "users/new/page.tsx": `export const middlewares = []; ${page}`,
   "users/[id]/route.ts": `
@@ -247,7 +250,7 @@ test("registrations are deterministic and ordered most specific first", () => {
     "/users/:id",
     "/users/:id/posts/:postId",
   ]);
-  assert.ok(!paths.some((path) => path.includes("components")));
+  assert.ok(!paths.some((path) => /components|_parts|_private/.test(path)));
 });
 
 test("static segments win over dynamic ones, dynamic over catch-alls", async () => {
