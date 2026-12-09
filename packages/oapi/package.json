@@ -15,12 +15,12 @@
     "node": ">=22.13"
   },
   "dependencies": {
-    "@opentyped/oapi-ast": "0.5.0",
-    "@opentyped/oapi-compiler": "0.5.0",
+    "@opentyped/oapi-ast": "0.6.0",
+    "@opentyped/oapi-compiler": "0.6.0",
     "typescript": "5.9.3"
   },
   "devDependencies": {
-    "@opentyped/oapi-tsgen": "0.5.0"
+    "@opentyped/oapi-tsgen": "0.6.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -36,6 +36,6 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@opentyped/vite-express-rsc": "0.1.0"
+    "@opentyped/vite-express-rsc": "0.2.1"
   }
 }

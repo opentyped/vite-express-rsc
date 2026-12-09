@@ -15,7 +15,7 @@
     "react-server-dom-webpack": "19.2.8"
   },
   "devDependencies": {
-    "@opentyped/vite-express-rsc": "0.1.0",
+    "@opentyped/vite-express-rsc": "0.2.1",
     "vite": "8.3.5"
   }
 }
