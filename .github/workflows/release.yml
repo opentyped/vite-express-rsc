@@ -16,7 +16,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      # Workspace packages build in dependency order; npm's prepare scripts don't.
+      - run: npm ci --ignore-scripts
+      - run: npm run build:packages
       - run: npx playwright install --with-deps chromium
       - name: Set versions from the tag
         run: node scripts/version.mjs "$RELEASE_TAG"
