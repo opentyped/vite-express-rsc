@@ -162,6 +162,10 @@ test(
             assert.equal(options.status, 200);
             assert.equal(options.headers.get("x-method-guard"), null);
 
+            // Compile the page first: a cold dev server can take longer than
+            // the delayed content, which would then arrive in the first chunk.
+            await (await fetch(base + "/streaming")).text();
+
             const streamed = await fetch(base + "/streaming");
             const reader = streamed.body!.getReader();
             let streamedHTML = "";
