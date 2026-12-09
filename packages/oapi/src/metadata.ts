@@ -105,6 +105,27 @@ export class OperationMetadata implements Parser {
         );
       }
 
+      const documented = item.extras.responses;
+      const inferred = operation.responses?.["200"];
+
+      // The contract always infers 200; move its body to the documented 2xx statuses.
+      if (record(documented) && operation.responses && inferred) {
+        const statuses = Object.keys(documented).filter((status) =>
+          /^2\d\d$/.test(status),
+        );
+
+        for (const status of statuses) {
+          // 204 and 205 never carry a body.
+          if (!["200", "204", "205"].includes(status)) {
+            operation.responses[status] = structuredClone(inferred);
+          }
+        }
+
+        if (statuses.length && !Object.hasOwn(documented, "200")) {
+          delete operation.responses["200"];
+        }
+      }
+
       merge(operation, item.extras);
     }
   }

@@ -83,6 +83,8 @@ const files: Record<string, string> = {
   "failing/middleware.ts": `export default (req, res, next) => next(new Error("guard failed"));`,
   "failing/page.tsx": page,
 
+  "next/route.ts": `export const GET = (req, res, next) => next();`,
+
   "skip/middleware.ts": `export default (req, res, next) => next("route");`,
   "skip/route.ts": `export const GET = (req, res) => res.json({ reached: true });`,
 
@@ -243,6 +245,7 @@ test("registrations are deterministic and ordered most specific first", () => {
     "/failing",
     "/files/*path",
     "/head",
+    "/next",
     "/pricing",
     "/shared",
     "/skip",
@@ -383,7 +386,7 @@ test("HTTP methods map to native handlers with Express defaults", async () => {
   );
   assert.equal((await call("/head")).headers.get("x-from"), "get");
 
-  // OPTIONS lists the route's methods; an unexported method is not found.
+  // OPTIONS lists the route's methods.
   const options = await call("/users/5", { method: "OPTIONS" });
 
   assert.equal(options.status, 200);
@@ -391,14 +394,43 @@ test("HTTP methods map to native handlers with Express defaults", async () => {
     "DELETE",
     "GET",
     "HEAD",
+    "OPTIONS",
     "PATCH",
     "POST",
     "PUT",
   ]);
+});
+
+test("raw routes answer unexported methods with 405 after their guards", async () => {
+  const deleted = await call("/contact", { method: "DELETE" });
+
+  assert.equal(deleted.status, 405);
+  assert.equal(deleted.headers.get("allow"), "GET, HEAD, OPTIONS");
+
+  const options = await call("/contact", { method: "OPTIONS" });
+
+  assert.equal(options.status, 200);
+  assert.equal(options.body, "GET, HEAD, OPTIONS");
+  assert.equal((await call("/contact", { method: "HEAD" })).status, 200);
+
+  // A denied client learns nothing about the route's methods.
   assert.equal(
-    (await call("/contact", { method: "POST" })).body.fallthrough,
-    true,
+    (await call("/admin/reports", { method: "DELETE" })).status,
+    403,
   );
+  assert.equal(
+    (
+      await call("/admin/reports", {
+        method: "DELETE",
+        headers: { "x-admin": "1" },
+      })
+    ).status,
+    405,
+  );
+
+  // A supported handler calling next() still reaches later routes.
+  assert.deepEqual((await call("/next")).body, { fallthrough: true });
+  assert.equal((await call("/next", { method: "POST" })).status, 405);
 });
 
 test("a page and a raw route can share one URL; other methods get 405", async () => {
@@ -444,6 +476,20 @@ test("React Router data URLs map to their pages and never to raw endpoints", asy
       { status: 404, location: null },
       path,
     );
+  }
+});
+
+test("React Router manifest requests reach the renderer without guards", async () => {
+  for (const path of [
+    "/.manifest?paths=/users/new,/about",
+    "/users/new.manifest",
+    "/mounted/users/new.manifest",
+  ]) {
+    const response = await call(path);
+
+    assert.equal(response.headers.get("x-rendered"), "yes", path);
+    assert.equal(response.body.page, null, path);
+    assert.deepEqual(response.body.order, ["global"], path);
   }
 });
 

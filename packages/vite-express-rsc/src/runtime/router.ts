@@ -233,14 +233,19 @@ export function createRouter({
       await renderer.render(req, res, { endpoint, context, preflight });
     };
 
-  /** Answer an unsupported method on a page URL after its guards allow it. */
-  const unsupported =
-    (endpoint: Endpoint): RequestHandler =>
-    (req, res) => {
-      const allow = [
-        ...new Set(["GET", "HEAD", ...endpoint.methods, "OPTIONS"]),
-      ].join(", ");
+  /** Methods a URL answers itself; Express runs GET handlers for HEAD. */
+  const supported = (endpoint: Endpoint): Set<string> =>
+    new Set(
+      [...(endpoint.page ? ["GET"] : []), ...endpoint.methods].flatMap(
+        (name) => (name === "GET" ? ["GET", "HEAD"] : [name]),
+      ),
+    );
 
+  /** Answer an unsupported method after the URL's guards allow it. */
+  const unsupported = (endpoint: Endpoint): RequestHandler => {
+    const allow = [...new Set([...supported(endpoint), "OPTIONS"])].join(", ");
+
+    return (req, res) => {
       res.set("Allow", allow);
 
       if (req.method === "OPTIONS") {
@@ -249,6 +254,7 @@ export function createRouter({
         res.sendStatus(405);
       }
     };
+  };
 
   /** Raw endpoints never answer React Router data URLs. */
   const documentsOnly: RequestHandler = (req, _res, next) =>
@@ -261,7 +267,8 @@ export function createRouter({
   });
 
   // React Router's route discovery runs no guards and returns no loader data.
-  router.get("/.manifest", async (req, res) => {
+  // It requests /path.manifest for one path and /.manifest?paths= for several.
+  router.get(/\.manifest$/, async (req, res) => {
     await (
       await rsc()
     ).render(req, res, { context: getRequestContext(), preflight: {} });
@@ -282,6 +289,17 @@ export function createRouter({
     if (endpoint.page) {
       route.get(page(endpoint));
       route.all(guarded(endpoint), unsupported(endpoint));
+    } else {
+      const methods = supported(endpoint);
+
+      route.all(
+        documentsOnly,
+        // A supported handler may call next() to reach a later route.
+        (req, _res, next) =>
+          next(methods.has(req.method) ? "route" : undefined),
+        guarded(endpoint),
+        unsupported(endpoint),
+      );
     }
   }
 

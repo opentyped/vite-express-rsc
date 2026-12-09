@@ -181,6 +181,118 @@ test("oapi compiles native Express filesystem handlers into real OpenAPI contrac
   });
 });
 
+test("a never request body only skips to Express's query generic", async () => {
+  await fixture(async ({ put, build }) => {
+    await put(
+      "app/search/route.ts",
+      header +
+        `export const GET: RequestHandler<{}, { ids: string[] }, never, { q?: string }> = (_req, res) => { res.json({ ids: [] }); }; GET.openapi = {};`,
+    );
+
+    const operation = build().document.paths["/search"].get;
+
+    assert.ok(operation?.parameters);
+    assert.deepEqual(
+      operation.parameters.map((parameter) => {
+        assert.ok(!("$ref" in parameter));
+
+        return [parameter.in, parameter.name];
+      }),
+      [["query", "q"]],
+    );
+    assert.equal(operation.requestBody, undefined);
+  });
+});
+
+test("documented success statuses carry the inferred response body", async () => {
+  await fixture(async ({ put, build }) => {
+    for (const [name, method, openapi] of [
+      [
+        "created",
+        "POST",
+        `{ responses: { "201": { description: "Created" }, "404": { description: "Missing" } } }`,
+      ],
+      [
+        "both",
+        "POST",
+        `{ responses: { "200": { description: "Found" }, "201": { description: "Created" } } }`,
+      ],
+      [
+        "empty",
+        "DELETE",
+        `{ responses: { "204": { description: "Deleted" } } }`,
+      ],
+      ["plain", "GET", "{}"],
+    ]) {
+      await put(
+        `app/${name}/route.ts`,
+        header +
+          `export const ${method}: RequestHandler<{}, { id: string }> = (_req, res) => { res.json({ id: "1" }); }; ${method}.openapi = ${openapi};`,
+      );
+    }
+
+    const paths = build().document.paths;
+    /** Summarize each status as its description and whether it has a JSON schema. */
+    const statuses = (url: string, method: "get" | "post" | "delete") =>
+      Object.fromEntries(
+        Object.entries(paths[url][method]?.responses ?? {}).map(
+          ([status, response]) => {
+            assert.ok(!("$ref" in response));
+
+            const json = response.content?.["application/json"];
+
+            assert.ok(!json || !("$ref" in json));
+
+            return [status, [response.description, Boolean(json?.schema)]];
+          },
+        ),
+      );
+
+    assert.deepEqual(statuses("/created", "post"), {
+      "201": ["Created", true],
+      "404": ["Missing", false],
+    });
+    assert.deepEqual(statuses("/both", "post"), {
+      "200": ["Found", true],
+      "201": ["Created", true],
+    });
+    assert.deepEqual(statuses("/empty", "delete"), {
+      "204": ["Deleted", false],
+    });
+    assert.deepEqual(Object.keys(statuses("/plain", "get")), ["200"]);
+    assert.equal(statuses("/plain", "get")["200"][1], true);
+  });
+});
+
+test("generated models keep the filesystem parser's encoded component names", async () => {
+  await fixture(async ({ put, build }) => {
+    // Two models with one name force oapi to namespace them by file path.
+    for (const [file, fields] of [
+      ["app/(internal)/orders/route.ts", "id: string"],
+      ["app/(public)/carts/route.ts", "sku: string"],
+    ]) {
+      await put(
+        file,
+        header +
+          `/** @schema */ export interface Order { ${fields} }
+          export const GET: RequestHandler<{}, Order> = (_req, res) => { res.end(); }; GET.openapi = {};`,
+      );
+    }
+
+    const result = build();
+    const components = Object.keys(result.document.components.schemas).sort();
+
+    assert.deepEqual(components, [
+      "app._u28_internal_u29_.orders.route.Order",
+      "app._u28_public_u29_.carts.route.Order",
+    ]);
+    assert.deepEqual(
+      result.models.map((model) => model.component).sort(),
+      components,
+    );
+  });
+});
+
 test("oapi diagnostics reject ambiguous and unrepresentable filesystem contracts", async () => {
   for (const scenario of [
     {

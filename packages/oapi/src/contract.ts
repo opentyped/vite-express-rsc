@@ -91,7 +91,11 @@ export function contracts(
         ? [`params: ${args[0].getText()}`]
         : [];
 
-    if (args[2]) {
+    // `never` only skips Express's ReqBody to reach Query; it is not a body.
+    if (
+      args[2] &&
+      !(project.checker.getTypeAtLocation(args[2]).flags & ts.TypeFlags.Never)
+    ) {
       fields.push(`body: ${args[2].getText()}`);
     }
 

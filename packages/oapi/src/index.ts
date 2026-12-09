@@ -328,6 +328,8 @@ export function filesystemParsers(
       return;
     }
 
+    // oapi names models through the outer context after the pipeline; only its types say readonly.
+    (outer as { identities: ModelIdentity }).identities = overlay.identities;
     outer.declarations = overlay.declarations;
     outer.compilation = overlay.compilation;
     outer.warnings.splice(0, outer.warnings.length, ...overlay.warnings);

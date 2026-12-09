@@ -646,9 +646,14 @@ test(
               assert.ok(sharedOptions.headers.get("allow")!.includes(method));
             }
 
+            const unsupported = await fetch(base + "/api/health", {
+              method: "PUT",
+            });
+
+            assert.equal(unsupported.status, 405);
             assert.equal(
-              (await fetch(base + "/api/health", { method: "PUT" })).status,
-              404,
+              unsupported.headers.get("allow"),
+              "GET, HEAD, OPTIONS",
             );
             assert.equal((await fetch(base + "/dashboard/users")).status, 404);
             assert.equal((await fetch(base + "/api/users/42.rsc")).status, 404);
