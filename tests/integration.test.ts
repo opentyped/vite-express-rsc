@@ -19,6 +19,16 @@ const example = resolve(root, "tests/fixture");
 /** Wait briefly before retrying a development update. */
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Save a source file the development server watches. On Linux, Vite's file
+ * watcher drops a second change to the same file within 5ms, which a quick
+ * edit-then-restore hits; a short pause first keeps every save visible.
+ */
+async function save(file: string, content: string) {
+  await pause(50);
+  writeFileSync(file, content);
+}
+
 /** Retry an assertion while the application or Vite update becomes ready. */
 async function until<T>(callback: () => T | Promise<T>): Promise<T> {
   let error;
@@ -792,7 +802,7 @@ test(
               const original = readFileSync(route, "utf8");
 
               try {
-                writeFileSync(
+                await save(
                   route,
                   original.replace(
                     /\{\s*order:\s*res\.locals\.order\s*\}/,
@@ -806,7 +816,7 @@ test(
                   ),
                 );
               } finally {
-                writeFileSync(route, original);
+                await save(route, original);
                 await until(async () =>
                   assert.deepEqual(
                     await (await fetch(base + "/api/health")).json(),
@@ -852,7 +862,7 @@ test(
                 await page.getByRole("button").click();
                 await expect(page.getByRole("button")).toHaveText("Count: 1");
                 page.on("pageerror", onError);
-                writeFileSync(
+                await save(
                   counter,
                   counterSource.replace("Count: ", "Clicks: "),
                 );
@@ -861,7 +871,7 @@ test(
                   { timeout: 15000 },
                 );
               } finally {
-                writeFileSync(counter, counterSource);
+                await save(counter, counterSource);
                 await expect(page.getByRole("button")).toHaveText("Count: 1");
               }
 
@@ -873,7 +883,7 @@ test(
                 const diagnosticsBefore = server.logs().length;
 
                 page.off("pageerror", onError);
-                writeFileSync(home, "export default function Page( {");
+                await save(home, "export default function Page( {");
                 await until(() => {
                   assert.match(
                     server.logs().slice(diagnosticsBefore),
@@ -881,7 +891,7 @@ test(
                   );
                   assert.equal(child.exitCode, null);
                 });
-                writeFileSync(
+                await save(
                   home,
                   homeSource.replace(
                     "Server rendered home",
@@ -910,7 +920,7 @@ test(
                 await expect(page.getByRole("button")).toHaveText(
                   `Count: ${count + 1}`,
                 );
-                writeFileSync(
+                await save(
                   home,
                   homeSource.replace(
                     "Server rendered home",
@@ -929,7 +939,7 @@ test(
                   { timeout: 15000 },
                 );
               } finally {
-                writeFileSync(home, homeSource);
+                await save(home, homeSource);
               }
             }
 
